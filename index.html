@@ -1,1 +1,250 @@
-index.html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MisDeudas">
+<meta name="theme-color" content="#1a1a2e">
+<title>Mis Deudas</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #fff; min-height: 100vh; padding: 20px; padding-bottom: 100px;
+  }
+  h1 { font-size: 28px; margin-bottom: 8px; }
+  .subtitle { color: #8b92a8; font-size: 14px; margin-bottom: 24px; }
+  .summary {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px;
+  }
+  .card {
+    background: rgba(255,255,255,0.05); border-radius: 16px;
+    padding: 16px; backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .card .label { font-size: 12px; color: #8b92a8; text-transform: uppercase; letter-spacing: 0.5px; }
+  .card .value { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  .card.total .value { color: #ff6b6b; }
+  .card.paid .value { color: #51cf66; }
+  .section-title {
+    font-size: 14px; color: #8b92a8; text-transform: uppercase;
+    letter-spacing: 1px; margin: 20px 0 12px;
+  }
+  .debt-item {
+    background: rgba(255,255,255,0.05); border-radius: 14px;
+    padding: 14px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.08);
+    transition: transform 0.15s;
+  }
+  .debt-item:active { transform: scale(0.98); }
+  .debt-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .debt-name { font-size: 16px; font-weight: 600; }
+  .debt-amount { font-size: 14px; color: #ff6b6b; font-weight: 600; }
+  .progress-bar {
+    height: 6px; background: rgba(255,255,255,0.1);
+    border-radius: 3px; overflow: hidden; margin: 8px 0;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #51cf66, #40c057);
+    border-radius: 3px; transition: width 0.4s;
+  }
+  .debt-meta { display: flex; justify-content: space-between; font-size: 12px; color: #8b92a8; }
+  .debt-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn {
+    flex: 1; padding: 10px; border-radius: 10px; border: none;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn-pay { background: #51cf66; color: #000; }
+  .btn-edit { background: rgba(255,255,255,0.1); color: #fff; }
+  .btn-del { background: rgba(255,107,107,0.15); color: #ff6b6b; }
+  .fab {
+    position: fixed; bottom: 24px; right: 24px;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(135deg, #51cf66, #40c057);
+    color: #000; font-size: 28px; font-weight: 300;
+    border: none; box-shadow: 0 8px 24px rgba(81,207,102,0.4);
+    cursor: pointer; z-index: 100;
+  }
+  .modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+    z-index: 200; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal.active { display: flex; }
+  .modal-content {
+    background: #1a1a2e; border-radius: 20px; padding: 24px;
+    width: 100%; max-width: 400px; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .modal h2 { font-size: 20px; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: #8b92a8; margin-bottom: 6px; text-transform: uppercase; }
+  .field input {
+    width: 100%; padding: 12px; background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
+    color: #fff; font-size: 16px;
+  }
+  .field input:focus { outline: none; border-color: #51cf66; }
+  .modal-buttons { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-cancel { background: rgba(255,255,255,0.1); color: #fff; }
+  .btn-save { background: #51cf66; color: #000; }
+  .empty { text-align: center; padding: 40px 20px; color: #8b92a8; }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .paid-tag {
+    display: inline-block; background: rgba(81,207,102,0.2);
+    color: #51cf66; font-size: 11px; padding: 2px 8px;
+    border-radius: 10px; margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+  <h1>Mis Deudas 💰</h1>
+  <p class="subtitle">Controla lo que debes y lo que pagas</p>
+
+  <div class="summary">
+    <div class="card total">
+      <div class="label">Total adeudado</div>
+      <div class="value" id="totalDebt">$0</div>
+    </div>
+    <div class="card paid">
+      <div class="label">Total pagado</div>
+      <div class="value" id="totalPaid">$0</div>
+    </div>
+  </div>
+
+  <div class="section-title">Mis deudas</div>
+  <div id="debtList"></div>
+
+  <button class="fab" onclick="openModal()">+</button>
+
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <h2 id="modalTitle">Nueva deuda</h2>
+      <div class="field">
+        <label>Nombre / Concepto</label>
+        <input type="text" id="fName" placeholder="Ej: Préstamo banco">
+      </div>
+      <div class="field">
+        <label>Monto total</label>
+        <input type="number" id="fAmount" placeholder="0.00" step="0.01">
+      </div>
+      <div class="field">
+        <label>Ya pagado</label>
+        <input type="number" id="fPaid" placeholder="0.00" step="0.01">
+      </div>
+      <div class="field">
+        <label>Fecha límite (opcional)</label>
+        <input type="date" id="fDate">
+      </div>
+      <div class="modal-buttons">
+        <button class="btn btn-cancel" onclick="closeModal()">Cancelar</button>
+        <button class="btn btn-save" onclick="saveDebt()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+let debts = JSON.parse(localStorage.getItem('debts') || '[]');
+let editingId = null;
+
+function save() { localStorage.setItem('debts', JSON.stringify(debts)); render(); }
+function fmt(n) { return '$' + Number(n).toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+function render() {
+  const list = document.getElementById('debtList');
+  let totalDebt = 0, totalPaid = 0;
+  debts.forEach(d => { totalDebt += d.amount; totalPaid += d.paid; });
+  document.getElementById('totalDebt').textContent = fmt(totalDebt - totalPaid);
+  document.getElementById('totalPaid').textContent = fmt(totalPaid);
+
+  if (debts.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">📋</div>No tienes deudas registradas.<br>Pulsa + para agregar una.</div>';
+    return;
+  }
+
+  list.innerHTML = debts.map(d => {
+    const pct = Math.min(100, (d.paid / d.amount) * 100);
+    const isPaid = pct >= 100;
+    return `
+      <div class="debt-item">
+        <div class="debt-header">
+          <div class="debt-name">${d.name} ${isPaid ? '<span class="paid-tag">Pagada</span>' : ''}</div>
+          <div class="debt-amount">${fmt(d.amount - d.paid)}</div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div class="debt-meta">
+          <span>${fmt(d.paid)} / ${fmt(d.amount)}</span>
+          <span>${d.date ? '📅 ' + d.date : ''}</span>
+        </div>
+        <div class="debt-actions">
+          <button class="btn btn-pay" onclick="payDebt('${d.id}')">💵 Pagar</button>
+          <button class="btn btn-edit" onclick="editDebt('${d.id}')">✏️</button>
+          <button class="btn btn-del" onclick="delDebt('${d.id}')">🗑️</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function openModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Nueva deuda';
+  document.getElementById('fName').value = '';
+  document.getElementById('fAmount').value = '';
+  document.getElementById('fPaid').value = '';
+  document.getElementById('fDate').value = '';
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function saveDebt() {
+  const name = document.getElementById('fName').value.trim();
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  const paid = parseFloat(document.getElementById('fPaid').value) || 0;
+  const date = document.getElementById('fDate').value;
+  if (!name || !amount || amount <= 0) { alert('Completa nombre y monto'); return; }
+
+  if (editingId) {
+    const d = debts.find(x => x.id === editingId);
+    d.name = name; d.amount = amount; d.paid = paid; d.date = date;
+  } else {
+    debts.push({ id: Date.now().toString(), name, amount, paid, date });
+  }
+  save(); closeModal();
+}
+
+function editDebt(id) {
+  const d = debts.find(x => x.id === id);
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'Editar deuda';
+  document.getElementById('fName').value = d.name;
+  document.getElementById('fAmount').value = d.amount;
+  document.getElementById('fPaid').value = d.paid;
+  document.getElementById('fDate').value = d.date || '';
+  document.getElementById('modal').classList.add('active');
+}
+
+function payDebt(id) {
+  const d = debts.find(x => x.id === id);
+  const remaining = d.amount - d.paid;
+  const input = prompt(`¿Cuánto quieres pagar?\nRestante: ${fmt(remaining)}`);
+  if (!input) return;
+  const amt = parseFloat(input);
+  if (isNaN(amt) || amt <= 0) return;
+  d.paid = Math.min(d.amount, d.paid + amt);
+  save();
+}
+
+function delDebt(id) {
+  if (!confirm('¿Eliminar esta deuda?')) return;
+  debts = debts.filter(x => x.id !== id);
+  save();
+}
+
+render();
+</script>
+</body>
+</html>
